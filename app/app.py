@@ -59,7 +59,7 @@ FREEZE_UNTIL_BLOCK = 10
 AFRIFASHION_TO_POLYVORE = {
     "African_Blouse": "tops",
     "African_Shirts": "tops",
-    "Agbada": "all-body",
+    "Agbada": "tops",
     "Buba and Trouser": "all-body",
     "Gele": "hats",
     "Gown": "all-body",
@@ -175,12 +175,6 @@ def find_compatible_infer(image1, image2, image3):
     exclude = {CATEGORY_TO_LABEL[cat] for cat in inferred}
     results = _find_compatible(images, exclude_category_labels=exclude)
     return results, inferred_display
-
-
-def _placeholder_results(image1, image2, image3) -> list:
-    """Not wired to a model yet -- just echoes the upload(s) back so
-    the gallery/layout can be checked end-to-end."""
-    return _filter_none(image1, image2, image3)
 
 
 @torch.no_grad()
