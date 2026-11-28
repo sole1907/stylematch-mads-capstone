@@ -59,7 +59,7 @@ FREEZE_UNTIL_BLOCK = 10
 AFRIFASHION_TO_POLYVORE = {
     "African_Blouse": "tops",
     "African_Shirts": "tops",
-    "Agbada": "tops",
+    "Agbada": "all-body",
     "Buba and Trouser": "all-body",
     "Gele": "hats",
     "Gown": "all-body",
