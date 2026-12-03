@@ -3,10 +3,17 @@ SIMILARITY engine's frozen embeddings, instead of an independently
 fine-tuned backbone. Answers the report's "independent vs. shared
 backbone" question -- does reuse do as well as training from scratch?
 
-One exploratory config, not a tuned sweep -- num_steps=2000 is well
-under 1 epoch (53,306 train outfits), deliberately light since only a
-small head trains (no backbone forward/backward cost scaling this up
-the way the main engines' training did).
+One exploratory config, not a tuned sweep. num_steps=33320 matches
+scripts/train_compatibility_final.py's real exposure exactly (5 full
+epochs over the 53,306 train outfits) -- same data exposure is the
+point of a fair comparison, so step count isn't a place to cut corners
+even though effort elsewhere is deliberately light.
+
+learning_rate=1e-3 (not the independent model's 1e-5) is a deliberate
+difference, not an oversight: 1e-5 was tuned for *continuing* to
+fine-tune an already-pretrained transformer without wrecking it. This
+head is freshly initialized and trained from scratch, where a
+fine-tuning-scale LR would just undertrain it for an unrelated reason.
 
 Run directly:
     python scripts/train_compatibility_chained.py
@@ -22,7 +29,7 @@ from stylematch.config import MODELS_DIR
 SIMILARITY_CHECKPOINT_PATH = MODELS_DIR / "similarity_final.pt"
 CHECKPOINT_PATH = MODELS_DIR / "compatibility_chained_head.pt"
 
-NUM_STEPS = 2000
+NUM_STEPS = 33320
 OUTFITS_PER_BATCH = 8
 LEARNING_RATE = 1e-3
 MARGIN = 0.1

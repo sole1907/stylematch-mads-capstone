@@ -1,7 +1,10 @@
 #!/bin/bash
 # Trains the chained compatibility head (see
 # scripts/train_compatibility_chained.py). Requires models/similarity_final.pt
-# to already exist. Short job -- only a small head trains.
+# to already exist. 33320 steps, matching the independent model's real
+# exposure (5 epochs) -- the independent model's own equivalent run
+# took 4h04m wall-clock (reports/compatibility_final_training_66893493.out),
+# so 8h is a safe margin, not a tight one.
 #
 # Submit:  sbatch scripts/train_compatibility_chained.slurm
 # Monitor: squeue -u $USER
@@ -14,7 +17,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=48G
-#SBATCH --time=02:00:00
+#SBATCH --time=08:00:00
 #SBATCH --output=reports/compatibility_chained_training_%j.out
 #SBATCH --error=reports/compatibility_chained_training_%j.err
 
