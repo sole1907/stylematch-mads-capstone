@@ -12,7 +12,6 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
-from stylematch.compatibility.chained_model import ChainedCompatibilityModel
 from stylematch.compatibility.dataset import PolyvoreOutfitDataset
 from stylematch.compatibility.model import CompatibilityModel
 from stylematch.config import MODELS_DIR
@@ -171,98 +170,6 @@ def run_training_loop(
         checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
         torch.save(model.state_dict(), checkpoint_path)
         logger.info(f"Saved checkpoint to {checkpoint_path}")
-
-    return model, losses_recorded
-
-
-def run_chained_training_loop(
-    similarity_checkpoint_path,
-    num_steps: int = 2000,
-    outfits_per_batch: int = 8,
-    learning_rate: float = 1e-3,
-    embedding_dim: int = 256,
-    margin: float = 0.1,
-    checkpoint_path: Path | None = None,
-    num_workers: int = 4,
-) -> tuple[ChainedCompatibilityModel, list[float]]:
-    """Same margin-ranking-loss training as run_training_loop, but on
-    ChainedCompatibilityModel: only the new head trains, the wrapped
-    SimilarityModel stays frozen throughout. One exploratory run, no
-    resume/sweep support -- deliberately lighter-weight than the main
-    compatibility training.
-
-    checkpoint_path saves model.head.state_dict() only, not the whole
-    model -- the frozen SimilarityModel is already saved separately at
-    similarity_checkpoint_path, so re-saving it here would just bloat
-    the file.
-    """
-    if outfits_per_batch < 2:
-        raise ValueError(f"outfits_per_batch must be >= 2, got {outfits_per_batch}")
-
-    model = ChainedCompatibilityModel(similarity_checkpoint_path, embedding_dim=embedding_dim)
-
-    dataset = PolyvoreOutfitDataset(split="train", transform=model.preprocess_train)
-    logger.info(f"Loaded {len(dataset)} outfits (split='train')")
-
-    loader = DataLoader(
-        dataset, batch_size=outfits_per_batch, shuffle=True, num_workers=num_workers,
-        collate_fn=_identity_collate,
-    )
-    steps_per_epoch = len(loader)
-    logger.info(
-        f"outfits_per_batch={outfits_per_batch} -> {steps_per_epoch} steps per epoch "
-        f"(requested num_steps={num_steps}, {num_steps / steps_per_epoch:.2f} epochs)"
-    )
-
-    trainable_params = list(model.head.parameters())
-    trainable = sum(p.numel() for p in trainable_params)
-    logger.info(f"ChainedCompatibilityModel: {trainable:,} trainable parameters (head only)")
-    optimizer = torch.optim.Adam(trainable_params, lr=learning_rate)
-
-    losses_recorded = []
-    data_iter = iter(loader)
-    epoch = 1
-    for step in range(1, num_steps + 1):
-        try:
-            batch = next(data_iter)
-        except StopIteration:
-            epoch += 1
-            logger.info(f"-- epoch {epoch} starts (batches reshuffled) --")
-            data_iter = iter(loader)
-            batch = next(data_iter)
-
-        step_loss = torch.tensor(0.0, device=model.device)
-        for i, (item_images, _item_ids, _category_labels, _outfit_id) in enumerate(batch):
-            real_embeddings = model(torch.stack(item_images))
-            real_score = model.score_outfit(real_embeddings)
-
-            fake_images = _build_negative_outfit(item_images, batch, own_index=i)
-            fake_embeddings = model(torch.stack(fake_images))
-            fake_score = model.score_outfit(fake_embeddings)
-
-            target = torch.ones(1, device=model.device)
-            step_loss = step_loss + F.margin_ranking_loss(
-                real_score.unsqueeze(0), fake_score.unsqueeze(0), target, margin=margin
-            )
-        loss = step_loss / len(batch)
-
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
-
-        losses_recorded.append(loss.item())
-        logger.info(f"step {step}/{num_steps}: {len(batch)} outfits -> loss={loss.item():.4f}")
-
-    logger.success(
-        f"Done. Loss went {losses_recorded[0]:.4f} -> {losses_recorded[-1]:.4f} "
-        f"over {len(losses_recorded)} steps."
-    )
-
-    if checkpoint_path is not None:
-        checkpoint_path = Path(checkpoint_path)
-        checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-        torch.save(model.head.state_dict(), checkpoint_path)
-        logger.info(f"Saved head checkpoint to {checkpoint_path}")
 
     return model, losses_recorded
 
