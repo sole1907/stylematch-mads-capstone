@@ -12,10 +12,6 @@ data/external/*
 models/*
 !models/.gitkeep
 
-# Generated report figures/outputs — regenerate from code, don't commit by default
-reports/figures/*
-!reports/figures/.gitkeep
-
 # Python
 __pycache__/
 *.py[cod]
