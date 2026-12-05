@@ -25,6 +25,7 @@ figure per page) for sharing as a single file.
 """
 
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 import numpy as np
 import pandas as pd
 
@@ -44,6 +45,7 @@ plt.rcParams.update(
 
 ACCENT = "#2a6f97"  # the one meaningful accent color, reused consistently across figures
 NEUTRAL = "#9aa5ad"
+CITED = "#8a6d3b"  # distinct from NEUTRAL/ACCENT: a real citation's value, not fabricated or our own
 EYEBROW_COLOR = "#8a8a8a"
 HEADLINE_COLOR = "#222222"
 
@@ -56,7 +58,13 @@ def add_header(fig, eyebrow: str, headline: str, eyebrow_y: float, headline_y: f
 
 
 def figure_1_category_distribution() -> None:
-    """Real data: per-category image counts in the train split."""
+    """Real data: per-category image counts in the train split. Left
+    panel: all 46, color-coded kept (blue) vs. excluded (gray) --
+    small excluded categories are unreadable slivers here, since Dress
+    alone is a ~4700x range away. Right panel: just the 25 excluded
+    categories, re-zoomed to their own range so they're readable too.
+    2 panels, not 3 (dropped the earlier separate "kept" zoom), to
+    keep total width print-friendly for the final Word/PDF doc."""
     ds = DeepFashionCAPDataset(split="train", min_images_per_category=4, num_categories=None, max_images_per_category=None)
     counts = pd.Series([s[1] for s in ds.samples]).value_counts()
 
@@ -66,14 +74,17 @@ def figure_1_category_distribution() -> None:
 
     counts = counts.rename(index=cat_names).sort_values(ascending=True)
 
-    zoom_cutoff = 3000
-    zoomed = counts[counts < zoom_cutoff]
+    zoom_cutoff = 1000  # the real, final category_inclusion_threshold
+    excluded = counts[counts < zoom_cutoff]
+    num_kept = (counts >= zoom_cutoff).sum()
+    num_excluded = len(excluded)
+    colors = [ACCENT if v >= zoom_cutoff else NEUTRAL for v in counts.values]
 
-    fig, (ax_full, ax_zoom) = plt.subplots(
-        1, 2, figsize=(11, 9.3), gridspec_kw={"width_ratios": [1.3, 1]}
+    fig, (ax_full, ax_excluded) = plt.subplots(
+        1, 2, figsize=(10, 9.5), gridspec_kw={"width_ratios": [1.3, 1]}
     )
 
-    ax_full.barh(counts.index, counts.values, color=ACCENT, height=0.7)
+    ax_full.barh(counts.index, counts.values, color=colors, height=0.7)
     ax_full.set_xlabel("Images in train split (linear)")
     ax_full.set_ylabel("DeepFashion garment category")
     ax_full.set_title("All 46 categories", fontsize=10, loc="left")
@@ -85,43 +96,211 @@ def figure_1_category_distribution() -> None:
         xytext=(-6, 0), textcoords="offset points", va="center", ha="right",
         fontsize=8, color="white", fontweight="bold",
     )
-    # Mark, on the full-range panel, exactly which categories the zoomed
-    # panel re-plots — so a reader isn't left wondering why the right
-    # panel's bars don't match what they see here.
-    ax_full.axhline(len(zoomed) - 0.5, color="#555555", linewidth=1, linestyle=":")
-    ax_full.annotate(
-        f"↓ {len(zoomed)} categories under {zoom_cutoff:,} images,\nzoomed in the right panel →",
-        xy=(counts.max() * 0.35, len(zoomed) / 2), fontsize=8, color="#555555", style="italic",
+    ax_full.axhline(num_excluded - 0.5, color="#555555", linewidth=1, linestyle=":")
+    ax_full.legend(
+        handles=[
+            Patch(color=ACCENT, label=f"Kept for training ({num_kept}, >= {zoom_cutoff:,} images)"),
+            Patch(color=NEUTRAL, label=f"Excluded ({num_excluded}, right panel)"),
+        ],
+        loc="lower right", fontsize=7.5, frameon=False,
     )
 
-    ax_zoom.barh(zoomed.index, zoomed.values, color=ACCENT, height=0.7)
-    ax_zoom.set_xlabel("Images in train split (linear, zoomed)")
-    ax_zoom.set_title(f"Zoomed: the {len(zoomed)} categories under {zoom_cutoff:,} images", fontsize=10, loc="left")
-    ax_zoom.tick_params(axis="y", labelsize=7)
-    ax_zoom.spines["left"].set_visible(False)
-    ax_zoom.annotate(
-        f"{zoomed.idxmin()}: {zoomed.min()}",
-        xy=(zoomed.min(), 0),
+    ax_excluded.barh(excluded.index, excluded.values, color=NEUTRAL, height=0.7)
+    ax_excluded.set_xlabel("Images in train split (linear, zoomed)")
+    ax_excluded.set_title(f"Zoomed: the {num_excluded} excluded categories", fontsize=10, loc="left")
+    ax_excluded.tick_params(axis="y", labelsize=7)
+    ax_excluded.spines["left"].set_visible(False)
+    ax_excluded.annotate(
+        f"{excluded.idxmin()}: {excluded.min()}",
+        xy=(excluded.min(), 0),
         xytext=(6, 0), textcoords="offset points", va="center",
-        fontsize=8, color=ACCENT,
+        fontsize=8, color=NEUTRAL,
     )
 
     add_header(
         fig,
         eyebrow="Figure 1 — DeepFashion category sizes",
-        headline=f"Category sizes span a {counts.max() // counts.min()}x range — this is why batches must\n"
-        "be built category-balanced, not randomly",
-        eyebrow_y=0.975, headline_y=0.935,
+        headline=f"Category sizes span a {counts.max() // counts.min()}x range — restricted training to\n"
+        f"the {num_kept} categories with enough images for stable batches",
+        eyebrow_y=0.975, headline_y=0.925, headline_fontsize=10.5,
     )
     fig.text(
         0.02, 0.01,
-        "Figure 1. Real image counts per DeepFashion category (train split, the 46 categories qualifying with "
-        f">=4 images). Range: {counts.min()}-{counts.max():,} images, a {counts.max() // counts.min()}x imbalance. "
-        "Both panels are linear scale — no log axis — so bar length is always directly proportional to count.",
+        "Figure 1. Real image counts per DeepFashion category (train split, 46 categories qualifying\n"
+        f"with >=4 images). Range: {counts.min()}-{counts.max():,} images, a {counts.max() // counts.min()}x "
+        f"imbalance. Blue = the {num_kept} categories kept\n"
+        f"for training/evaluation (>= {zoom_cutoff:,} images); gray = the {num_excluded} excluded, "
+        "re-zoomed in the right panel.",
         fontsize=8, color="#555555",
     )
-    fig.tight_layout(rect=(0, 0.03, 1, 0.9))
+    fig.tight_layout(rect=(0, 0.11, 1, 0.89))
     fig.savefig(FIGURES_DIR / "01_category_distribution.png", bbox_inches="tight")
+    plt.close(fig)
+
+
+# Added later for the final report (not part of the original Visuals
+# Mini-Deliverable's 5 figures) -- Figure 2, the real same-category
+# attribute-overlap distribution. Exhaustive pairwise computation is
+# intractable for the biggest categories (Dress alone has ~1.36
+# billion pairs), so categories above EXACT_PAIR_CAP are estimated
+# from a random subsample of their own items. Each category's
+# proportions are weighted EQUALLY (not by its real population pair
+# count) when averaging across the 21 categories, matching how the
+# real CategoryBalancedBatchSampler treats them during training: equal
+# images_per_category per batch, regardless of a category's real size.
+EXACT_PAIR_CAP = 3000
+ATTRIBUTE_OVERLAP_SEED = 0
+
+
+def _shared_attribute_tally(attr_matrix: np.ndarray) -> np.ndarray:
+    """attr_matrix: (n, 1000) bool, active = value==1 in the raw
+    DeepFashion CAP encoding. Returns [count_0, count_1, count_2,
+    count_3plus] over every distinct pair in attr_matrix."""
+    n = attr_matrix.shape[0]
+    shared = attr_matrix.astype(np.int32) @ attr_matrix.T.astype(np.int32)
+    pair_counts = shared[np.triu_indices(n, k=1)]
+    return np.array(
+        [(pair_counts == 0).sum(), (pair_counts == 1).sum(), (pair_counts == 2).sum(), (pair_counts >= 3).sum()],
+        dtype=np.int64,
+    )
+
+
+def figure_2_attribute_overlap() -> None:
+    """Real data: same-category attribute-overlap distribution, the
+    sparsity that motivates the graded miner's tier definitions."""
+    ds = DeepFashionCAPDataset(split="train", min_images_per_category=1000, num_categories=None, max_images_per_category=None)
+    by_category: dict[int, list] = {}
+    for _, cat, attr in ds.samples:
+        by_category.setdefault(cat, []).append(attr)
+
+    rng = np.random.default_rng(ATTRIBUTE_OVERLAP_SEED)
+    per_category_percentages = []
+    for attrs in by_category.values():
+        attr_matrix = np.array(attrs) == 1
+        if attr_matrix.shape[0] > EXACT_PAIR_CAP:
+            idx = rng.choice(attr_matrix.shape[0], size=EXACT_PAIR_CAP, replace=False)
+            attr_matrix = attr_matrix[idx]
+        tally = _shared_attribute_tally(attr_matrix)
+        per_category_percentages.append(tally / tally.sum() * 100)
+
+    percentages = np.mean(per_category_percentages, axis=0)
+    labels = ["0 shared", "1 shared", "2 shared", "3+ shared"]
+    colors = [NEUTRAL, NEUTRAL, ACCENT, ACCENT]  # tier A (2+) is the miner's "high overlap" tier
+
+    fig, ax = plt.subplots(figsize=(6.5, 4.5))
+    bars = ax.bar(labels, percentages, color=colors, width=0.6)
+    ax.set_ylabel("Share of same-category pairs (%)")
+    for bar, val in zip(bars, percentages):
+        ax.annotate(f"{val:.1f}%", xy=(bar.get_x() + bar.get_width() / 2, val), xytext=(0, 4),
+                     textcoords="offset points", ha="center", fontsize=10, fontweight="bold")
+
+    add_header(
+        fig,
+        eyebrow="Figure 2 — DeepFashion attribute overlap",
+        headline="Same-category attribute overlap is sparse — most pairs\nshare 0 or 1 attribute, not 2+",
+        eyebrow_y=0.97, headline_y=0.885, headline_fontsize=10.5,
+    )
+    fig.text(
+        0.02, 0.01,
+        "Figure 2. Real same-category attribute-overlap distribution, averaged equally across the 21\n"
+        "qualifying categories (train split). Large categories subsampled to 3,000 items for tractability\n"
+        "(exhaustive pairwise computation is infeasible at Dress's full 52,138). Gray = tiers B/C (0-1 shared,\n"
+        "the bulk of real pairs); blue = tier A (2+ shared, the miner's \"high overlap\" definition).",
+        fontsize=8, color="#555555",
+    )
+    fig.tight_layout(rect=(0, 0.22, 1, 0.82))
+    fig.savefig(FIGURES_DIR / "02_attribute_overlap.png", bbox_inches="tight")
+    plt.close(fig)
+
+
+def figure_3_similarity_benchmark() -> None:
+    """Real data: zero-shot Marqo-FashionCLIP baseline vs. our
+    fine-tuned similarity model, both real official test-set metrics
+    (same protocol, same test split). Both metrics are percentages on
+    the same 0-100 scale, so one panel works here, unlike the
+    compatibility benchmark below (FITB % vs. AUC need two)."""
+    metrics = ["Retrieval\naccuracy", "Attribute-aware\naccuracy"]
+    zero_shot = [64.6, 38.3]
+    ours = [66.4, 22.1]
+
+    x = np.arange(len(metrics))
+    width = 0.35
+
+    fig, ax = plt.subplots(figsize=(6.5, 4.8))
+    bars1 = ax.bar(x - width / 2, zero_shot, width, color=NEUTRAL, label="Marqo-FashionCLIP, zero-shot")
+    bars2 = ax.bar(x + width / 2, ours, width, color=ACCENT, label="Our fine-tuned model")
+    ax.set_xticks(x)
+    ax.set_xticklabels(metrics)
+    ax.set_ylabel("Accuracy (%)")
+    ax.set_ylim(0, 85)
+    ax.legend(frameon=False, fontsize=8.5, loc="upper center")
+    for bars in (bars1, bars2):
+        for bar in bars:
+            ax.annotate(f"{bar.get_height():.1f}%", xy=(bar.get_x() + bar.get_width() / 2, bar.get_height()),
+                        xytext=(0, 3), textcoords="offset points", ha="center", fontsize=9, fontweight="bold")
+
+    add_header(
+        fig,
+        eyebrow="Figure — similarity benchmark",
+        headline="Fine-tuning barely helped retrieval accuracy, and\nhurt attribute-aware accuracy",
+        eyebrow_y=0.97, headline_y=0.88, headline_fontsize=10.5,
+    )
+    fig.text(
+        0.02, 0.01,
+        "Figure. Real official test-set results, similarity engine. Zero-shot = the same Marqo-FashionCLIP\n"
+        "backbone, untrained, no projection head. Fine-tuning added a small gain on retrieval accuracy but\n"
+        "regressed on attribute-aware accuracy, a genuinely mixed result, not a clean win.",
+        fontsize=8, color="#555555",
+    )
+    fig.tight_layout(rect=(0, 0.1, 1, 0.84))
+    fig.savefig(FIGURES_DIR / "similarity_benchmark.png", bbox_inches="tight")
+    plt.close(fig)
+
+
+def figure_6_compatibility_benchmark() -> None:
+    """Real data: zero-shot baseline, Vasileva et al.'s paper and
+    released-checkpoint numbers (both verified against their repo, not
+    quoted from memory), and our fine-tuned model -- all four on the
+    same real official test-set protocol. Two panels (FITB %, AUC),
+    since the two metrics don't share a scale."""
+    labels = ["Zero-shot\n(Marqo-FashionCLIP)", "Vasileva et al.\n(paper)", "Vasileva et al.\n(released ckpt)", "Ours\n(fine-tuned)"]
+    fitb = [55.1, 55.3, 57.6, 68.6]
+    auc = [0.789, 0.86, 0.88, 0.938]
+    colors = [NEUTRAL, CITED, CITED, ACCENT]
+
+    fig, (ax_fitb, ax_auc) = plt.subplots(2, 1, figsize=(6.5, 7.5))
+
+    bars = ax_fitb.bar(labels, fitb, color=colors, width=0.6)
+    ax_fitb.set_ylabel("FITB accuracy (%)")
+    ax_fitb.set_ylim(0, 85)
+    ax_fitb.tick_params(axis="x", labelsize=8)
+    for bar, val in zip(bars, fitb):
+        ax_fitb.annotate(f"{val:.1f}%", xy=(bar.get_x() + bar.get_width() / 2, val), xytext=(0, 3),
+                          textcoords="offset points", ha="center", fontsize=9, fontweight="bold")
+
+    bars = ax_auc.bar(labels, auc, color=colors, width=0.6)
+    ax_auc.set_ylabel("Compatibility AUC")
+    ax_auc.set_ylim(0, 1.05)
+    ax_auc.tick_params(axis="x", labelsize=8)
+    for bar, val in zip(bars, auc):
+        ax_auc.annotate(f"{val:.3f}", xy=(bar.get_x() + bar.get_width() / 2, val), xytext=(0, 3),
+                         textcoords="offset points", ha="center", fontsize=9, fontweight="bold")
+
+    add_header(
+        fig,
+        eyebrow="Figure — compatibility benchmark",
+        headline="Our fine-tuned model beats the zero-shot baseline and\nboth of Vasileva et al.'s real published numbers",
+        eyebrow_y=0.98, headline_y=0.93, headline_fontsize=10.5,
+    )
+    fig.text(
+        0.02, 0.012,
+        "Figure. Real official test-set results, compatibility engine. Gray = untrained baseline; gold =\n"
+        "Vasileva et al.'s real published numbers (paper and released checkpoint, verified against their repo);\n"
+        "blue = ours. See Discussion for the honest backbone-strength caveat on the Vasileva comparison.",
+        fontsize=8, color="#555555",
+    )
+    fig.tight_layout(rect=(0, 0.06, 1, 0.88))
+    fig.savefig(FIGURES_DIR / "compatibility_benchmark.png", bbox_inches="tight")
     plt.close(fig)
 
 
