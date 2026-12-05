@@ -15,7 +15,7 @@ Our core research question going in was whether training these two engines compl
 
 **Datasets.** The similarity engine trains on DeepFashion's Category and Attribute Prediction subset (Liu et al., 2016), restricted to 21 of the 46 qualifying categories, the ones with at least 1,000 images each, 38,889 images in our evaluation scope. This threshold was itself chosen by sweeping it as a hyperparameter, alongside no threshold at all and a lower one: categories below it were too thin to form stable training batches or trustworthy per-category evaluation samples, and dropping them measurably improved results at every threshold we tried.
 
-![Figure 1: DeepFashion category sizes, real image counts per category, showing why training was restricted to the 21 categories with at least 1,000 images each](reports/figures/01_category_distribution.png)
+![Figure 1: DeepFashion category sizes, real image counts per category, showing why training was restricted to the 21 categories with at least 1,000 images each](figures/01_category_distribution.png)
 
 _Figure 1. Real image counts per DeepFashion category (train split, 46 categories qualifying with at least 4 images). Range: 11 to 52,138 images. The 21 categories with at least 1,000 images were kept for training and evaluation; the rest were dropped, a threshold chosen by sweeping it as a hyperparameter, not picked upfront._
 
@@ -25,7 +25,7 @@ The compatibility engine trains on Polyvore Outfits (Vasileva et al., 2018): 251
 
 **Similarity engine.** Trained with triplet loss. Since DeepFashion's attribute labels do not give us a direct pairwise "these two are similar" signal, we built a graded, four-tier attribute-aware triplet miner: same category with two or more shared attributes, same category with exactly one, same category with none, and different category, in that order of closeness. Real attribute overlap is sparse: among same-category pairs (averaged across the 21 qualifying categories), about 83% share zero attributes, 15% share exactly one, under 2% share two, and under 1% share three or more (Figure 2).
 
-![Figure 2: DeepFashion same-category attribute-overlap distribution, showing most pairs share 0 or 1 attribute, not 2 or more](reports/figures/02_attribute_overlap.png)
+![Figure 2: DeepFashion same-category attribute-overlap distribution, showing most pairs share 0 or 1 attribute, not 2 or more](figures/02_attribute_overlap.png)
 
 _Figure 2. Real same-category attribute-overlap distribution, averaged equally across the 21 qualifying categories (train split). Gray = tiers B/C (0-1 shared, the bulk of real pairs); blue = tier A (2+ shared, the miner's "high overlap" definition)._
 
@@ -49,7 +49,7 @@ The sweeps themselves drew from the full real dataset for every config, but each
 
 Retrieval accuracy only improved a small amount over the untrained backbone. Attribute-aware accuracy actually got worse after fine-tuning, 22.1% versus the untrained baseline's 38.3%. Our working explanation: fine-tuning likely pulled every image in a category very close together in embedding space, since the training signal is built around category membership first. That tight clustering helps retrieval accuracy, which only needs the nearest neighbor to share a category, almost anything in the same tight cluster will do. But it may come at a cost: once everything in a category sits nearly on top of each other, there is less room left in the embedding space to preserve the finer, attribute-level differences between items, which is exactly what the attribute-aware metric is trying to measure. The sparse attribute overlap noted in Methods (Figure 2) plausibly compounds this: with under 3% of same-category pairs sharing two or more attributes, there is a thin, limited signal for the attribute-aware objective to learn from in the first place, which may have made it easier for the category-clustering effect to dominate. We have not fully confirmed either mechanism (see Limitations), but we think this is a real and useful finding: on this task, the pretrained model was already most of the way there, and our fine-tuning traded one kind of accuracy for another instead of improving on both.
 
-![Figure 3: Similarity benchmark, zero-shot baseline vs. our fine-tuned model on retrieval accuracy and attribute-aware accuracy](reports/figures/similarity_benchmark.png)
+![Figure 3: Similarity benchmark, zero-shot baseline vs. our fine-tuned model on retrieval accuracy and attribute-aware accuracy](figures/similarity_benchmark.png)
 
 _Figure 3. Real official test-set results, similarity engine. Fine-tuning added a small gain on retrieval accuracy but regressed on attribute-aware accuracy, a genuinely mixed result, not a clean win. Compare against Figure 6, which tells the opposite story for the compatibility engine._
 
