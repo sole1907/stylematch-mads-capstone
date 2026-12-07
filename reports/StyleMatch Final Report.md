@@ -114,6 +114,32 @@ Code for this project was co-authored by Ayansola and Claude (Anthropic), an AI 
 
 **Workflow.** Human states a goal or decision, Claude proposes an implementation, human reviews and either approves or sends it back with specific corrections, real code runs on university HPC (Great Lakes) or locally, never simulated or assumed, and human and Claude jointly verify the output is real (job logs, exact counts, not just a completion status) before treating any number as a finding.
 
+```mermaid
+flowchart LR
+    %% Define Node Styles
+    classDef startEnd fill:#1e293b,stroke:#0f172a,color:#ffffff,stroke-width:2px;
+    classDef process fill:#f8fafc,stroke:#64748b,color:#0f172a,stroke-width:1.5px;
+    classDef decision fill:#fef3c7,stroke:#d97706,color:#92400e,stroke-width:2px;
+    classDef loop fill:#e0e7ff,stroke:#4f46e5,color:#3730a3,stroke-width:1.5px;
+
+    %% Workflow Steps
+    Start([Start: Research & Plan]):::startEnd --> Plan[1. Define Goal]:::process
+    Plan --> Execute[2. Claude Drafts Implementation]:::process
+
+    %% Iterative Feedback Loop
+    subgraph Iteration_Loop [Iterative Refinement Cycle]
+        direction LR
+        Execute --> Test[3. Testing & Evaluation]:::loop
+        Test --> Review{Meets Criteria?}:::decision
+        Review -- "No (Revise)" --> Refine[4. Refine & Iterate]:::loop
+        Refine --> Execute
+    end
+
+    %% Finalization
+    Review -- "Yes (Approved)" --> Polish[5. Final Polish & Merge]:::process
+    Polish --> Final([Final Result]):::startEnd
+```
+
 **How prompts were composed.** Most prompts were short, direct reactions to something already in front of me, code or logs, rather than open-ended requests written from scratch, often phrased as a question challenging a specific claim or number, not an instruction. **Paraphrased example**: "Looking at the sampler logic reviewed, there seems to be a gap, a batch can still end up pulling from just one category. That's not actually useful for mining. Let's make sure every batch spans multiple categories." This caught a real bug in the category-balanced batch sampler.
 
 **How outputs were evaluated.** Two main mechanisms: code review (reading an implementation directly, reasoning through its logic before trusting it) and manual verification of real outputs (checking actual numbers in logs and results against independently known expectations, not trusting a "completed" or "success" status alone). **Example**: noticing a training run finish in a suspiciously short 59 seconds, I checked the sampler's code myself and calculated that each "epoch" only touched about 176 of the real 209,222 training images, not a full pass through the dataset as the term implies. Flagging this directly to Claude led to the methodology fix already described in Methods: recalculating the final production step count for genuine full-dataset coverage.
