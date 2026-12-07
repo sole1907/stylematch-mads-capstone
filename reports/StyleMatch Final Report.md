@@ -1,6 +1,6 @@
 # StyleMatch: Visual Similarity and Outfit Compatibility for Fashion Recommendation
 
-Team StyleMatch: Ayansola, Yuzuru
+Team StyleMatch: Ayansola Akanmu, Yuzuru Terunuma
 SIADS 699 Capstone, University of Michigan School of Information
 
 ## 1. Introduction
