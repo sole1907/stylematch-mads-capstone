@@ -1,6 +1,6 @@
 # StyleMatch: Visual Similarity and Outfit Compatibility for Fashion Recommendation
 
-Team StyleMatch: Ayansola Akanmu, Yuzuru Terunuma
+Team StyleMatch: Ayansola, Yuzuru
 SIADS 699 Capstone, University of Michigan School of Information
 
 ## 1. Introduction
@@ -19,7 +19,7 @@ Our core research question going in was whether training these two engines compl
 
 _Figure 1. Real image counts per DeepFashion category (train split, 46 categories qualifying with at least 4 images). Range: 11 to 52,138 images. The 21 categories with at least 1,000 images were kept for training and evaluation; the rest were dropped, a threshold chosen by sweeping it as a hyperparameter, not picked upfront._
 
-The compatibility engine trains on Polyvore Outfits (Vasileva et al., 2018): 251,008 unique items across 53,306 / 5,000 / 5,000 train/validation/test outfits, using the dataset's official nondisjoint split so our numbers are directly comparable to the paper's own. Both datasets are non-commercial, academic-research-use only, and neither may be redistributed as raw images, which is why our demo app (Results, Appendix B) only runs locally rather than as a hosted link. As a stretch goal we also used AFRIFASHION1600, a small, 1,600-image, 8-class dataset of African traditional garments. We did not train or fine-tune either engine on it; we used our already-trained models to embed it into demo catalogs for the African stretch tab, with a one-time 10%-per-class holdout split kept separate for informal testing.
+The compatibility engine trains on Polyvore Outfits (Vasileva et al., 2018): 251,008 unique items across 53,306 / 5,000 / 5,000 train/validation/test outfits, using the dataset's official nondisjoint split so our numbers are directly comparable to the paper's own. Both datasets are non-commercial, academic-research-use only, and neither may be redistributed as raw images, which is why our demo app (Results, Appendix B) only runs locally rather than as a hosted link. As a stretch goal we also used AFRIFASHION1600 (Oyewusi et al., 2021), a small, 1,600-image, 8-class dataset of African traditional garments. We did not train or fine-tune either engine on it; we used our already-trained models to embed it into demo catalogs for the African stretch tab, with a one-time 10%-per-class holdout split kept separate for informal testing.
 
 **Architecture.** Both engines fine-tune their own independent copy of Marqo-FashionCLIP's visual backbone, a CLIP-family vision transformer pretrained on fashion imagery specifically rather than general web images, with the earlier transformer blocks frozen and the later ones, plus a newly added projection head (256-dimensional output, fixed throughout, never itself a tuning target), trained for each engine's own task. Neither engine ever sees or updates the other's weights during normal training. We did run one additional experiment that deliberately breaks this independence to see whether it would have helped (see the Results section below).
 
@@ -53,7 +53,9 @@ Retrieval accuracy only improved a small amount over the untrained backbone. Att
 
 _Figure 3. Real official test-set results, similarity engine. Fine-tuning added a small gain on retrieval accuracy but regressed on attribute-aware accuracy, a genuinely mixed result, not a clean win. Compare against Figure 6, which tells the opposite story for the compatibility engine._
 
-> **[Figure 4 placeholder: similar-items retrieval example.]** A query garment image alongside its top-7 retrieved matches from the catalog, each labeled with its similarity score. We expect this figure to read well even given the mixed numeric result above, since nearest neighbors are usually the same broad category and silhouette, which is exactly what retrieval accuracy (not the attribute-aware metric) is measuring.
+![Figure 4: Sample similarity model top 7 retrieved matches](figures/04_screenshot_similarity.png)
+
+_Figure 4. A query garment image alongside its top 7 retrieved matches from the catalog, each labeled with its similarity score._
 
 **Compatibility.** Here the picture is much more positive, and closer to what we originally expected. We compare against two reference points: a zero-shot baseline (the same untrained Marqo-FashionCLIP backbone, no fine-tuning at all) and Vasileva et al.'s own published results on this identical benchmark, both the paper's best model and their separately released pretrained checkpoint.
 
@@ -66,7 +68,9 @@ Fine-tuning clearly taught the model something it did not already have, and our 
 
 On the win over Vasileva et al. specifically, we don't necessarily think this is apples to apples. Vasileva et al. use a more sophisticated, jointly-trained, type-conditioned architecture on a 2018-era CNN backbone, while we use a much simpler architecture on a considerably more powerful, modern pretrained backbone. A meaningful part of our advantage is plausibly backbone strength rather than a better modeling idea on our part, though we cannot conclusively separate the two: it is just as possible our simpler approach is also genuinely effective, we do not have a controlled comparison that isolates backbone strength from architecture choice. The honest framing is that a stronger pretrained backbone plus simple fine-tuning beats a weaker-backbone specialized architecture here, without a confident answer either way on how much credit belongs to the backbone versus our own approach.
 
-> **[Figure 5 placeholder: compatible-item suggestion example.]** An example outfit (two to three garments already selected) alongside the top suggested items to complete it, each labeled with its compatibility score. We would like this figure to also show a labeled case working correctly, where no second "top" gets suggested once a top is already in the outfit.
+![Figure 5: Sample compatibility model top 7 retrieved matches](figures/05_screenshot_compatibility.png)
+
+_Figure 5. An example outfit (two garments already selected - with similarity model used to infer category of selected garments) alongside the top suggested items to complete it, each labeled with its compatibility score._
 
 That independence question came up again once both engines were built, this time as a direct experiment rather than a comparison against someone else's architecture. We built a variant of the compatibility engine that reuses the similarity engine's frozen, already-trained embeddings, adding only a small new head on top, instead of fine-tuning its own copy of the backbone. We expected some gap in favor of independent training, but assumed reuse would at least land somewhere between the untrained baseline and the fully independent model. On the validation split, the independently-trained compatibility engine scored 67.3% FITB and 0.937 AUC; the chained version scored only 31.7% and 0.636, actually below our own zero-shot baseline of 55.1% and 0.789. Reusing the similarity embedding was not neutral, it was worse than doing nothing at all. We read this as the same clustering effect from the similarity results above, showing up from the other direction: a representation optimized to pull same-category items tightly together is a poor starting point for a task that needs to recognize when different categories belong together. We ran this as a single exploratory configuration rather than a tuned sweep, due to time constraints (same batch size and margin as the independent model's winning config, a higher learning rate since this head trains from scratch rather than continuing to fine-tune an already-pretrained network), so it is possible that further tuning narrows the gap somewhat. Given that the chained model already falls below the untrained baseline, we do not think tuning would have closed the gap entirely.
 
@@ -74,7 +78,11 @@ That independence question came up again once both engines were built, this time
 
 _Figure 6. Real official test-set results, compatibility engine. Gray = untrained baseline; gold = Vasileva et al.'s real published numbers (paper and released checkpoint, verified against their repo); blue = ours. The chained variant isn't shown here since it was only measured on the validation split, not test; see the comparison above instead. See Discussion for the honest backbone-strength caveat on the Vasileva comparison._
 
-> **[Stretch goal placeholder: AFRIFASHION1600 generalization check.]** Infrastructure is built (dataset downloaded, a one-time holdout split taken, demo catalogs precomputed), but the actual measured comparison against our main benchmarks has not been run as of this draft. We will fill this in before submission if time allows, or report it honestly as future work if not. Informal testing through our demo app shows the mechanism itself works as intended on African garments: category inference and the resulting similar and compatible suggestions all come back sensible. That is a different, weaker claim than the one this stretch goal actually needs to answer, whether performance here is measurably worse than on the Western-centric training data, which still requires the real quantitative comparison above. _(TODO: share a quick paragraph here on the specific eye-test observations, concrete examples of what worked and what did not, before final submission.)_
+![Figure 7: AFRIFASHION1600 generalization check](figures/07_screenshot_afrifashion.png)
+
+_Figure 7. AFRIFASHION1600 generalization check._
+
+The AFRIFASHION1600 dataset was downloaded, with a one-time holdout split taken and demo catalogs precomputed for the stretch tab, but we never built an evaluation pipeline for it, and did not train or formally evaluate either engine on this dataset. The only real check we ran was an informal eye test through the demo app, not a measured comparison against our main benchmarks. That eye test suggests the similarity engine generalized to African garments considerably better than the compatibility engine did. Compatibility handled some categories well, Gele pairings in particular looked genuinely strong, but the model often struggled to distinguish male from female African attire, producing mismatched suggestions in many cases. Part of this may come from a deliberate design choice: compatible suggestions are drawn from the much larger main Polyvore catalog rather than the 1,600-image African-only one. Either way, the compatibility model itself was never trained on a single African garment, so neither catalog choice is actually validated over the other. Testing African-to-African compatibility directly, instead of African-to-Western, would have been worth trying had time permitted.
 
 ## 4. Discussion
 
@@ -86,7 +94,7 @@ We think independent training is the better choice here, not just an untested as
 
 **Limitations.** The attribute-aware accuracy regression is real, and we have not fully confirmed its mechanism. We would want to break retrieval accuracy down by attribute-overlap tier to test our clustering hypothesis directly, and did not have schedule left to do that rigorously before this draft. Our FITB and AUC metrics measure agreement with what real Polyvore users happened to pair together, not an independent expert's judgment of good style, so a high score here means "predicts real pairing behavior well," not "has good taste" in any absolute sense. _(TODO: get feedback from a practicing stylist or designer on real outputs, to speak to this specific gap directly, before final submission.)_ Our comparison against Vasileva et al. is confounded by backbone strength, as discussed above. The chaining experiment was a single, lightly-tuned configuration, not a sweep. Our demo app can only be run locally given both datasets' no-redistribution licensing, not deployed as a shareable link.
 
-**Future work.** The clearest next step is the attribute-overlap-tier breakdown just mentioned, to actually explain the clustering effect rather than only name it as a hypothesis. Given how sparse real attribute overlap already is (Figure 2), this would likely also need a more richly attribute-labeled dataset than DeepFashion's to reach a statistically confident answer, not just more analysis time on the data we already have. We also considered weighting different attribute types (texture, fabric, silhouette, and so on) differently during triplet mining, but the type labels themselves looked inconsistent on inspection, so we deferred that rather than build on a shaky foundation. A calibrated, user-facing confidence threshold for the demo, so a low-confidence match is flagged as such rather than presented the same as a strong one, would be a natural usability improvement beyond this project's scope.
+**Future work.** The clearest next step is the attribute overlap tier breakdown just mentioned, to actually explain the clustering effect rather than only name it as a hypothesis. Given how sparse real attribute overlap already is (Figure 2), this would likely also need a more richly attribute-labeled dataset than DeepFashion's to reach a statistically confident answer, not just more analysis time on the data we already have. We also considered weighting different attribute types (texture, fabric, silhouette, and so on) differently during triplet mining, but the type labels themselves looked inconsistent on inspection, so we deferred that. A calibrated, user-facing confidence threshold for the demo, so a low-confidence match is flagged as such rather than presented the same as a strong one, would be a natural usability improvement beyond this project's scope. For the African stretch goal specifically, testing compatibility search against the African-only catalog directly, instead of the main Western one, would help isolate whether the gender-mismatch issue observed in the eye test comes from that catalog choice or from the compatibility model's lack of any African training data more broadly. Actually fine-tuning the compatibility engine on African attire, rather than only embedding it with a model that never trained on it at all, would be a more direct way to make the model genuinely representative.
 
 ## References
 
@@ -95,6 +103,8 @@ Kim, E., & Li, E. (2019, June 14). Introducing Complete the Look: A scene-based 
 Liu, Z., Luo, P., Qiu, S., Wang, X., & Tang, X. (2016). DeepFashion: Powering robust clothes recognition and retrieval with rich annotations. In _Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)_. https://openaccess.thecvf.com/content_cvpr_2016/papers/Liu_DeepFashion_Powering_Robust_CVPR_2016_paper.pdf
 
 Lones, M. A. (2024). How to avoid machine learning pitfalls: A guide for academic researchers. _Patterns_, 5(4). https://doi.org/10.1016/j.patter.2024.101046
+
+Oyewusi, W. F., Adekanmbi, O., Ibejih, S., Osakuade, O., Okoh, I., & Salami, M. I. (2021). AFRIFASHION1600: A contemporary African fashion dataset for computer vision. In _Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)_. https://doi.org/10.1109/CVPRW53098.2021.00446
 
 Vasileva, M. I., Plummer, B. A., Dusad, K., Rajpal, S., Kumar, R., & Forsyth, D. (2018). Learning type-aware embeddings for fashion compatibility. In _Proceedings of the European Conference on Computer Vision (ECCV)_. https://arxiv.org/pdf/1803.09196
 
@@ -114,35 +124,9 @@ Code for this project was co-authored by Ayansola and Claude (Anthropic), an AI 
 
 **Workflow.** Human states a goal or decision, Claude proposes an implementation, human reviews and either approves or sends it back with specific corrections, real code runs on university HPC (Great Lakes) or locally, never simulated or assumed, and human and Claude jointly verify the output is real (job logs, exact counts, not just a completion status) before treating any number as a finding.
 
-```mermaid
-flowchart LR
-    %% Define Node Styles
-    classDef startEnd fill:#1e293b,stroke:#0f172a,color:#ffffff,stroke-width:2px;
-    classDef process fill:#f8fafc,stroke:#64748b,color:#0f172a,stroke-width:1.5px;
-    classDef decision fill:#fef3c7,stroke:#d97706,color:#92400e,stroke-width:2px;
-    classDef loop fill:#e0e7ff,stroke:#4f46e5,color:#3730a3,stroke-width:1.5px;
-
-    %% Workflow Steps
-    Start([Start: Research & Plan]):::startEnd --> Plan[1. Define Goal]:::process
-    Plan --> Execute[2. Claude Drafts Implementation]:::process
-
-    %% Iterative Feedback Loop
-    subgraph Iteration_Loop [Iterative Refinement Cycle]
-        direction LR
-        Execute --> Test[3. Testing & Evaluation]:::loop
-        Test --> Review{Meets Criteria?}:::decision
-        Review -- "No (Revise)" --> Refine[4. Refine & Iterate]:::loop
-        Refine --> Execute
-    end
-
-    %% Finalization
-    Review -- "Yes (Approved)" --> Polish[5. Final Polish & Merge]:::process
-    Polish --> Final([Final Result]):::startEnd
-```
-
 **How prompts were composed.** Most prompts were short, direct reactions to something already in front of me, code or logs, rather than open-ended requests written from scratch, often phrased as a question challenging a specific claim or number, not an instruction. **Paraphrased example**: "Looking at the sampler logic reviewed, there seems to be a gap, a batch can still end up pulling from just one category. That's not actually useful for mining. Let's make sure every batch spans multiple categories." This caught a real bug in the category-balanced batch sampler.
 
-**How outputs were evaluated.** Two main mechanisms: code review (reading an implementation directly, reasoning through its logic before trusting it) and manual verification of real outputs (checking actual numbers in logs and results against independently known expectations, not trusting a "completed" or "success" status alone). **Example**: noticing a training run finish in a suspiciously short 59 seconds, the code was then checked and it showed that each "epoch" only touched about 176 of the real 209,222 training images, not a full pass through the dataset as planned. Flagging this directly to Claude led to the methodology fix already described in Methods: recalculating the final production step count for genuine full-dataset coverage.
+**How outputs were evaluated.** Two main mechanisms: code review (reading an implementation directly, reasoning through its logic before trusting it) and manual verification of real outputs (checking actual numbers in logs and results against independently known expectations, not trusting a "completed" or "success" status alone). **Example**: noticing a training run finish in a suspiciously short 59 seconds, I checked the sampler's code myself and calculated that each "epoch" only touched about 176 of the real 209,222 training images, not a full pass through the dataset as the term implies. Flagging this directly to Claude led to the methodology fix already described in Methods: recalculating the final production step count for genuine full-dataset coverage.
 
 ## Appendix B: Demo app screenshots (placeholders) and demo video
 
