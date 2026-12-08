@@ -132,6 +132,8 @@ Code for this project was co-authored by Ayansola and Claude (Anthropic), an AI 
 
 **Demo video**: [TODO: link](https://example.com/stylematch-demo-video)
 
+**Models**: [TODO: link](https://example.com/stylematch-demo-video)
+
 > **[Screenshot placeholder: Similarity tab.]** Upload box with a garment image, and the resulting top-7 gallery of similar items with scores.
 
 > **[Screenshot placeholder: Compatibility (infer) tab.]** An uploaded outfit with the inferred category shown in the interface alongside the suggested compatible items.
