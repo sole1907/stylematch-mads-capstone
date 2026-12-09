@@ -82,7 +82,7 @@ _Figure 6. Real official test-set results, compatibility engine. Gray = untraine
 
 _Figure 7. AFRIFASHION1600 generalization check._
 
-The AFRIFASHION1600 dataset was downloaded, with a one-time holdout split taken and demo catalogs precomputed for the stretch tab, but we never built an evaluation pipeline for it, and did not train or formally evaluate either engine on this dataset. The only real check we ran was an informal eye test through the demo app, not a measured comparison against our main benchmarks. That eye test suggests the similarity engine generalized to African garments considerably better than the compatibility engine did. Compatibility handled some categories well, Gele pairings in particular looked genuinely strong, but the model often struggled to distinguish male from female African attire, producing mismatched suggestions in many cases. Part of this may come from a deliberate design choice: compatible suggestions are drawn from the much larger main Polyvore catalog rather than the 1,600-image African-only one. Either way, the compatibility model itself was never trained on a single African garment, so neither catalog choice is actually validated over the other. Testing African-to-African compatibility directly, instead of African-to-Western, would have been worth trying had time permitted.
+The AFRIFASHION1600 dataset was downloaded, with a one-time holdout split taken and demo catalogs precomputed for the stretch tab, but we never built an evaluation pipeline for it, and did not train or formally evaluate either engine on this dataset. The only real check we ran was an informal eye test through the demo app, not a measured comparison against our main benchmarks. That eye test suggests the similarity engine generalized to African garments considerably better than the compatibility engine did. Compatibility handled some categories well, Gele pairings & Dress pairings in particular looked genuinely strong, but the model often struggled to distinguish male from female African attire, producing mismatched suggestions in many cases. Part of this may come from a deliberate design choice: compatible suggestions are drawn from the much larger main Polyvore catalog rather than the 1,600-image African-only one. Either way, the compatibility model itself was never trained on a single African garment, so neither catalog choice is actually validated over the other. Testing African-to-African compatibility directly, instead of African-to-Western, would have been worth trying had time permitted.
 
 ## 4. Discussion
 
@@ -134,8 +134,23 @@ Code for this project was co-authored by Ayansola and Claude (Anthropic), an AI 
 
 **Models**: [TODO: link](https://example.com/stylematch-demo-video)
 
-> **[Screenshot placeholder: Similarity tab.]** Upload box with a garment image, and the resulting top-7 gallery of similar items with scores.
+![alt text](figures/08_similarity_appendix.png)
+_Figure 8: A floral maxi dress query returns seven other maxi dresses, all scoring 0.999._
+![alt text](figures/09_similarity_appendix.png)
+_Figure 9: A pair of jeans returns seven other jeans, different washes and cuts._
+![alt text](figures/10_similarity_appendix.png)
+_Figure 10: A mini skirt returns seven other skirts, scores 0.984–0.996._
 
-> **[Screenshot placeholder: Compatibility (infer) tab.]** An uploaded outfit with the inferred category shown in the interface alongside the suggested compatible items.
+![alt text](figures/11_compatibility_appendix.png)
+_Figure 11: Jeans correctly inferred as "bottoms," returning compatible sweaters, a jacket, and boots._
+![alt text](figures/12_compatibility_appendix.png)
+_Figure 12: A shirt correctly inferred as "tops," returning compatible denim jackets, sunglasses, and a hat._
+![alt text](figures/13_compatibility_appendix.png)
+_Figure 13: A red sweater and wide-leg jeans, both inferred correctly, return color-coordinated burgundy shoes and bags._
 
-> **[Screenshot placeholder: African stretch goal tab.]** An African garment upload, its inferred category in AFRIFASHION's own vocabulary, and the resulting compatible suggestions drawn from the main Polyvore catalog.
+![alt text](figures/14_afrifashion_appendix.png)
+_Figure 14: A red dress, inferred as Wrapper and Blouse (Polyvore: all-body), returns similar African dresses and well color-coordinated burgundy shoes and bags, one of the stronger examples, alongside Gele in Results section._
+![alt text](figures/15_afrifashion_appendix.png)
+_Figure 15: A green African-print shirt, inferred as African_Shirts (Polyvore: tops), returns similar African-print tops, but the compatible accessories score noticeably lower and pair less convincingly._
+![alt text](figures/16_afrifashion_appendix.png)
+_Figure 16: A two-piece African outfit, inferred as Buba and Trouser (Polyvore: all-body), returns similar African outfits, but like African_Shirts, the compatible jewelry doesn't pair as convincingly as Gele or the dress example did._
