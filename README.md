@@ -25,10 +25,14 @@ and license restrictions.
 ## Demo app
 
 A Gradio demo app lets you try both engines interactively (upload a garment,
-see similar/compatible items). Requires the trained checkpoints
-(`models/similarity_final.pt`, `models/compatibility_final.pt`) to already
-exist locally -- not committed to the repo, see `scripts/train_similarity_final.py`
-and `scripts/train_compatibility_final.py`.
+see similar/compatible items). Requires the trained checkpoints and
+precomputed catalogs in `models/` (not committed to the repo, large binaries).
+
+Download them from the
+[`models-v1` release](https://github.com/sole1907/stylematch-mads-capstone/releases/tag/models-v1)
+and place them in `models/`, or regenerate them yourself via
+`scripts/train_similarity_final.py`, `scripts/train_compatibility_final.py`,
+and the `scripts/build_*_catalog.py` scripts.
 
 ```bash
 python app/app.py
