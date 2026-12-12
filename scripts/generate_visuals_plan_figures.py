@@ -296,7 +296,7 @@ def figure_6_compatibility_benchmark() -> None:
         0.02, 0.012,
         "Figure. Real official test-set results, compatibility engine. Gray = untrained baseline; gold =\n"
         "Vasileva et al.'s real published numbers (paper and released checkpoint, verified against their repo);\n"
-        "blue = ours. See Discussion for the honest backbone-strength caveat on the Vasileva comparison.",
+        "blue = ours.",
         fontsize=8, color="#555555",
     )
     fig.tight_layout(rect=(0, 0.06, 1, 0.88))
